@@ -23,6 +23,8 @@ You only need three parts, a USB cable, and a charger. **No soldering.**
 | 5 | **USB phone charger** | Any wall charger. |
 | 6 | **3D-printed case** *(optional, recommended)* | Protects the board and holds the screen. Search a 3D-model site for "ESP32 30-pin 0.96 OLED case". |
 
+![The display (left) wired to the ESP32 board (right) with 4 wires](images/wired-overview.jpg)
+
 ## Wiring (4 wires)
 
 Push each wire from a pin on the display to the pin with the matching label on the ESP32 board. **Go by the printed labels**, not the position:
@@ -35,6 +37,11 @@ Push each wire from a pin on the display to the pin with the matching label on t
 | **SDA** | **D21** | green |
 
 On the ESP32, **3V3** and **GND** are at one end of a pin row, next to the BOOT button. **D21** and **D22** are near the other end of the same row (there are two pins between them, RX0 and TX0).
+
+<p>
+  <img src="images/wiring-esp32.jpg" alt="ESP32 end: blue on D22, green on D21, black on GND, red on 3V3" width="58%">
+  <img src="images/wiring-display.jpg" alt="Display end: black on GND, red on VCC, blue on SCL, green on SDA" width="38%">
+</p>
 
 Then [load the software](#building-your-own) and [set it up](#setting-it-up-step-by-step).
 
