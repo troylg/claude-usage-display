@@ -10,13 +10,51 @@ k │      [███░░░░░░░░░░░░]
 Refresh In: 1m45s       WiFi    ← next check, WiFi signal
 ```
 
+## Parts to buy
+
+You only need three parts, a USB cable, and a charger. **No soldering.**
+
+| | Part | What to look for |
+| --- | --- | --- |
+| 1 | **ESP32 board, 30-pin** | Search for **"ESP32 30-pin DevKit V1"** (ESP-WROOM-32). It's the style with a **mounting hole in each corner** (the holes aren't used; it's just how to recognise the right board), **two rows of 15 pins**, and a **BOOT** button. Micro-USB or USB-C socket: either works. Avoid the "WROOM-**32U**" version (it needs an external antenna). |
+| 2 | **0.96" OLED display** | **128 × 64**, **I2C**, **4 pins** labelled **GND, VCC, SCL, SDA**, SSD1306 chip. The yellow-and-blue version looks best. |
+| 3 | **4 female-to-female jumper wires** | Also called "Dupont" wires, 10–20 cm long. They push onto the pins. |
+| 4 | **USB cable** | Fits your board's socket, and carries **data** (some cheap cables only charge). |
+| 5 | **USB phone charger** | Any wall charger. |
+| 6 | **3D-printed case** *(optional, recommended)* | Protects the board and holds the screen. Search a 3D-model site for "ESP32 30-pin 0.96 OLED case". |
+
+![The display (left) wired to the ESP32 board (right) with 4 wires](images/wired-overview.jpg)
+
+## Wiring (4 wires)
+
+Push each wire from a pin on the display to the pin with the matching label on the ESP32 board. **Go by the printed labels**, not the position:
+
+| Display pin | ESP32 pin | Suggested wire colour |
+| --- | --- | --- |
+| **GND** | **GND** | black |
+| **VCC** | **3V3** (*not* VIN or 5V) | red |
+| **SCL** | **D22** | blue |
+| **SDA** | **D21** | green |
+
+On the ESP32, **3V3** and **GND** are at one end of a pin row, next to the BOOT button. **D21** and **D22** are near the other end of the same row (there are two pins between them, RX0 and TX0).
+
+<p>
+  <img src="images/wiring-esp32.jpg" alt="ESP32 end: blue on D22, green on D21, black on GND, red on 3V3" width="58%">
+  <img src="images/wiring-display.jpg" alt="Display end: black on GND, red on VCC, blue on SCL, green on SDA" width="38%">
+</p>
+
+Then [load the software](#building-your-own) and [set it up](#setting-it-up-step-by-step).
+
+> **Got a finished device from someone?** Skip all of this and go straight to [setting it up](#setting-it-up-step-by-step).
+
 > **Unofficial project.** This is a hobby project. It is **not made, supported or endorsed by Anthropic**. It reads your usage the same way the Claude Code app does, using a part of Claude's service that isn't publicly documented, so it may stop working if Anthropic changes something. If that happens, the screen says so.
 
 ---
 
 ## Contents
 
-- [What you need](#what-you-need)
+- [Parts to buy](#parts-to-buy) and [wiring](#wiring-4-wires)
+- [Before you start](#before-you-start)
 - [Setting it up, step by step](#setting-it-up-step-by-step) (about 10 minutes)
 - [Reading the screen](#reading-the-screen)
 - [The button](#the-button)
@@ -29,7 +67,7 @@ Refresh In: 1m45s       WiFi    ← next check, WiFi signal
 
 ---
 
-## What you need
+## Before you start
 
 - **The device** and a **USB cable**.
 - A **USB phone charger** (the plug that goes in the wall). A computer's USB port works too.
@@ -306,29 +344,7 @@ Settings page → **Device** card → **Factory reset**. Then start again from [
 
 ## Building your own
 
-Skip this section if you already have a finished device.
-
-### Parts
-
-| | Part | Details |
-| --- | --- | --- |
-| 1 | **ESP32 development board, 30-pin** | Often sold as "ESP32 DevKit V1" or "ESP32-WROOM-32 30-pin". It must have an **ESP-WROOM-32** module (not the "32U" version, which needs an external antenna) and a **BOOT** button. Boards come with a **micro-USB** or **USB-C** socket; either works. |
-| 2 | **0.96" OLED display** | 128 × 64 pixels, **I2C** with **4 pins** (GND, VCC, SCL, SDA), SSD1306 chip. The yellow-and-blue version looks best (the top strip is yellow). |
-| 3 | **4 female-to-female jumper wires** | Also called "Dupont" wires, about 10–20 cm long. They push onto the pins, so no soldering is needed if both boards came with pins attached. |
-| 4 | **USB cable** | Matching your board's socket (micro-USB or USB-C). It must carry **data**, not only power, to load the software. Some cheap cables only charge. |
-| 5 | **USB power** | Any USB phone charger. Keep **power banks** away from the device; they can interfere with its WiFi. |
-| 6 | **3D-printed case** *(optional, but recommended)* | Protects the board and holds the screen in place. Any case made for a 30-pin ESP32 board plus a 0.96" OLED works; search a 3D-model site for "ESP32 0.96 OLED case". |
-
-### Wiring
-
-Match the labels on the screen to the labels on the ESP32 board (go by the printed labels, not the pin order, which varies):
-
-| Screen pin | ESP32 pin |
-| --- | --- |
-| **GND** | **GND** |
-| **VCC** | **3V3** (3.3 volts, *not* 5V/VIN) |
-| **SCL** | **D22** (sometimes just **22**) |
-| **SDA** | **D21** (sometimes just **21**) |
+Skip this section if you already have a finished device. Get the [parts](#parts-to-buy) and [wire them up](#wiring-4-wires) first (top of this page), then load the software:
 
 ### Loading the software
 
