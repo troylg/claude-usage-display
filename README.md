@@ -281,7 +281,7 @@ Everything uses the **BOOT** button.
 
 ## Everyday things
 
-**Updating the software.** Download the newest **firmware.bin** from this project's **Releases** page (on the right-hand side of the GitHub page). On the device's settings page, open the **Device** card, choose the file, and upload it. The device restarts by itself, and your settings are kept.
+**Updating the software.** On the device's settings page, open the **Device** card. Under **Firmware update**, **Latest from GitHub** shows the newest version and the one you have; tap **Install**. The device downloads it, installs it and restarts by itself, and your settings are kept. If that doesn't work, download **firmware.bin** from this project's **Releases** page and use **Upload a file**, or paste a link to a firmware file under **From a link**.
 
 **New router or new WiFi password.** On the Main screen, **hold BOOT for 1 second**. The setup network comes back on. Then repeat [steps 2–5](#step-2-join-the-devices-network-with-your-phone). (If the device can't find its WiFi for 20 seconds, it turns the setup network on by itself too.)
 
