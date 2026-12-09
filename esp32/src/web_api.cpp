@@ -2,6 +2,7 @@
 #include "web_app.h"
 #include "web_pair.h"
 #include "reset_log.h"
+#include "ota_url.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <Update.h>
@@ -301,15 +302,34 @@ void webApiBegin() {
   });
 
   /* ---- Firmware update ---------------------------------------------------- */
+  post("/api/ota-url", [](AsyncWebServerRequest* req) {
+    String why;
+    if (!otaUrlStart(param(req, "url"), why)) return sendErr(req, 409, why);
+    sendOk(req);
+  });
+
+  get("/api/ota-url", [](AsyncWebServerRequest* req) {
+    static const char* PHASES[] = { "idle", "running", "done", "failed" };
+    OtaUrlState s = otaUrlState();
+    StaticJsonDocument<256> d;
+    d["phase"] = PHASES[s.phase];
+    d["bytes"] = s.bytes;
+    d["total"] = s.total;
+    if (s.phase == OTA_URL_FAILED) d["error"] = (const char*)s.error;
+    sendJson(req, 200, d);
+  });
+
   srv->on("/api/ota", HTTP_POST,
     [](AsyncWebServerRequest* req) {
       if (!authed(req)) return;
+      if (otaUrlState().phase == OTA_URL_RUNNING) return sendErr(req, 409, "An update from a link is already running");
       if (Update.hasError()) return sendErr(req, 500, String("Update failed: ") + Update.errorString());
       scheduleReboot();
       sendOk(req, true);
     },
     [](AsyncWebServerRequest* req, String filename, size_t index, uint8_t* data, size_t len, bool final) {
       if (!isAuthorized(req)) return;   // Final handler answers 401.
+      if (otaUrlState().phase == OTA_URL_RUNNING) return;   // A link download owns Update
       if (index == 0) {
         Serial.printf("[ota] start: %s\n", filename.c_str());
         if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) Update.printError(Serial);
@@ -323,6 +343,10 @@ void webApiBegin() {
 }
 
 void webApiLoop() {
+  // Link update finished: restart into it (after a moment, so the page can show "done").
+  static bool otaDoneSeen = false;
+  if (!otaDoneSeen && otaUrlState().phase == OTA_URL_DONE) { otaDoneSeen = true; scheduleReboot(3000); }
+
   if (_rebootAtMs && (int32_t)(millis() - _rebootAtMs) >= 0) {
     Serial.println("Rebooting (requested from web)...");
     delay(100);

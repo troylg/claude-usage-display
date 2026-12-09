@@ -32,6 +32,8 @@
  *   POST /api/reboot
  *   POST /api/factory-reset   erase device settings + Claude login, reboot
  *   POST /api/ota             multipart firmware.bin upload
+ *   POST /api/ota-url         url - device downloads and installs firmware from a link
+ *   GET  /api/ota-url         -> { phase: idle|running|done|failed, bytes, total, error }
  */
 void webApiBegin();
 void webApiLoop();   // Call from loop(): handles delayed reboots.
