@@ -129,8 +129,11 @@ namespace claude {
       char msg[48];
       if (code < 0) {
         snprintf(msg, sizeof(msg), "%s: %s", what, HTTPClient::errorToString(code).c_str());
-        // Often transient (e.g. right after WiFi connects): retry soon, backing off to the normal delay.
-        uint32_t retry = (uint32_t)CLAUDE_NET_RETRY_FIRST_MS << (_netFails < 4 ? _netFails : 4);
+        // Often transient (e.g. right after WiFi connects): retry soon, backing off to the normal
+        // delay. No backoff before the first data, so startup reaches the main screen quickly.
+        bool hasData; { Lock l; hasData = _snap.hasData; }
+        uint8_t steps = hasData ? (_netFails < 4 ? _netFails : 4) : 0;
+        uint32_t retry = (uint32_t)CLAUDE_NET_RETRY_FIRST_MS << steps;
         if (retry > CLAUDE_ERROR_RETRY_MS) retry = CLAUDE_ERROR_RETRY_MS;
         _netFails++;
         setStatus(Status::NET_ERROR, code, msg, retry);
@@ -598,7 +601,11 @@ namespace claude {
         }
 
         bool wifiUp = WiFi.isConnected();
-        if (wifiUp && !_wifiUpMs) _wifiUpMs = millis() | 1;
+        if (wifiUp && !_wifiUpMs) {
+          // (Re)connected: drop any network-error backoff and fetch as soon as the link settles.
+          _wifiUpMs = millis() | 1;
+          if (_netFails) { _netFails = 0; _nextPollMs = millis(); }
+        }
         if (!wifiUp) _wifiUpMs = 0;
         // Give the network a moment after connecting (DNS/routing) before the first request.
         bool settled = wifiUp && millis() - _wifiUpMs >= CLAUDE_WIFI_SETTLE_MS;
