@@ -89,8 +89,9 @@ namespace task_net {
     void onWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
       switch (event) {
         case ARDUINO_EVENT_WIFI_STA_GOT_IP:
-          lg.notice(F("[WIFI] connected to '%s', IP %s, ch %d, rssi %d\n"),
-                    WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), WiFi.channel(), WiFi.RSSI());
+          lg.notice(F("[WIFI] connected to '%s', IP %s, ch %d, rssi %d, dns %s %s\n"),
+                    WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), WiFi.channel(), WiFi.RSSI(),
+                    WiFi.dnsIP(0).toString().c_str(), WiFi.dnsIP(1).toString().c_str());
           _lastReason = 0;
           _failsSinceUp = 0;
           _staUp = true;
