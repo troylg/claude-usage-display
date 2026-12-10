@@ -635,14 +635,15 @@ namespace {
     c->fillRect(3, 30, 3, 6);    // Same bold "!" as the corner mark
     c->fillRect(3, 37, 3, 2);
     // Say what changed when we know.
-    if (s.newKey[0])                              snprintf(buf, sizeof(buf), "New: %s", s.newKey);
-    else if (s.status == claude::Status::API_CHANGED) strlcpy(buf, s.lastError, sizeof(buf));
-    else                                          strlcpy(buf, "API changed (blinks)", sizeof(buf));
+    if (s.status == claude::Status::API_CHANGED) strlcpy(buf, s.lastError, sizeof(buf));
+    else                                         strlcpy(buf, "API changed (blinks)", sizeof(buf));
     c->print(buf, 12, 28);
     c->fillRect(3, 43, 3, 3);    // AM/PM dot, top and bottom positions
     c->fillRect(3, 48, 3, 3);
     c->print("Dot: up AM, low PM", 12, 40);
-    c->print("Needs update if ! shows", 0, STATUS_Y);
+    // A new key in the reply is harmless (no blinking): just name it here.
+    if (s.newKey[0]) { snprintf(buf, sizeof(buf), "New key: %s", s.newKey); c->print(buf, 0, STATUS_Y); }
+    else             c->print("Needs update if ! shows", 0, STATUS_Y);
   }
 
 

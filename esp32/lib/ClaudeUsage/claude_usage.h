@@ -114,7 +114,7 @@ namespace claude {
   bool        simulateReset(uint32_t inSeconds);  // Test: first window "resets" in N s
   bool        simulatePct(float pct);             // Test: first window shows pct% until the next fetch
   bool        hasReset(const Window& w);       // Reset time has passed since this data was fetched
-  bool        apiChanged(const Snapshot& s);   // Response shape changed or has new keys
+  bool        apiChanged(const Snapshot& s);   // Response shape changed (can't parse)
   bool        isIdle(const Window& w);         // No window running: it starts with the next message
   float       displayPct(const Window& w);     // 0 once the window has reset, else pct
   float       displayPrecise(const Window& w); // Same, one decimal when the API gives it

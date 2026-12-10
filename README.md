@@ -251,6 +251,7 @@ Refresh In: 1m45s       WiFi
 | ⚠ `Rate limited` | Claude asked it to slow down. It waits and tries again by itself. |
 | `STALE  Last 20:00` | No fresh numbers for a while (20 minutes here). Usually a WiFi problem. |
 | ⚠ `API changed` / blinking `!` | Claude changed something on its side, and the device needs a software update. |
+| `New key: ...` (Help: Symbols) | Claude added something new to its reply. Everything still works; a later update may show it. |
 
 ### Other screens (click BOOT to go to the next one)
 
