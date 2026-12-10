@@ -843,7 +843,7 @@ namespace claude {
   }
 
   bool apiChanged(const Snapshot& s) {
-    return s.status == Status::API_CHANGED || s.newKey[0];
+    return s.status == Status::API_CHANGED;   // A new key alone is harmless: see newKey
   }
 
   void dumpNextResponse() {

@@ -538,6 +538,8 @@ namespace {
   }
 
   // Details: paid extra usage, model-specific weekly limits, the server's last reply, WiFi.
+  void drawApiChangedMark(Canvas* c);
+
   void drawExtra(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n) {
     const claude::Extra& e = s.extra;
     char buf[40], a[16], b[16];
@@ -584,8 +586,11 @@ namespace {
     }
 
     // Model-specific weekly limits ("Opus  4%   Fr 7:00"); the main screen has the others.
+    // A new key in the reply that doesn't stop anything working: keep the bottom row for a note.
+    bool newKey = s.newKey[0] && !claude::apiChanged(s);
+    int16_t lastY = newKey ? STATUS_Y - 1 : STATUS_Y;
     bool any = e.known;
-    for (uint8_t i = 0; i < s.limitCount && y <= STATUS_Y; i++) {
+    for (uint8_t i = 0; i < s.limitCount && y <= lastY; i++) {
       const claude::Limit& l = s.limits[i];
       if (strcmp(l.kind, "weekly_scoped") != 0) continue;
       snprintf(buf, sizeof(buf), "%s %d%%", l.name[0] ? l.name : "Model", (int)(l.pct + 0.5f));
@@ -597,6 +602,12 @@ namespace {
       any = true;
     }
     if (!any) c->print("Nothing else to show", 0, 16);
+    if (newKey) {
+      const char* msg = "API changed: no impact";
+      if (c->getStringWidth(msg) > c->width() - 9) msg = "API changed, all OK";
+      c->print(msg, 0, STATUS_Y);
+      drawApiChangedMark(c);
+    }
   }
 
 
@@ -635,14 +646,15 @@ namespace {
     c->fillRect(3, 30, 3, 6);    // Same bold "!" as the corner mark
     c->fillRect(3, 37, 3, 2);
     // Say what changed when we know.
-    if (s.newKey[0])                              snprintf(buf, sizeof(buf), "New: %s", s.newKey);
-    else if (s.status == claude::Status::API_CHANGED) strlcpy(buf, s.lastError, sizeof(buf));
-    else                                          strlcpy(buf, "API changed (blinks)", sizeof(buf));
+    if (s.status == claude::Status::API_CHANGED) strlcpy(buf, s.lastError, sizeof(buf));
+    else                                         strlcpy(buf, "API changed (blinks)", sizeof(buf));
     c->print(buf, 12, 28);
     c->fillRect(3, 43, 3, 3);    // AM/PM dot, top and bottom positions
     c->fillRect(3, 48, 3, 3);
     c->print("Dot: up AM, low PM", 12, 40);
-    c->print("Needs update if ! shows", 0, STATUS_Y);
+    // A new key in the reply is harmless (no blinking): just name it here.
+    if (s.newKey[0]) { snprintf(buf, sizeof(buf), "New key: %s", s.newKey); c->print(buf, 0, STATUS_Y); }
+    else             c->print("Needs update if ! shows", 0, STATUS_Y);
   }
 
 

@@ -46,8 +46,10 @@
 #define CLAUDE_MAX_WINDOWS 6
 
 // Top-level keys the usage response is known to have (seen 2026-12-04, plus other plans).
-// A key NOT in this list that has a value (not null) shows the blinking "!" (API changed) so
-// the firmware can be updated to use it. Unknown null keys are ignored: the response carries
+// A key NOT in this list that has a value (not null) blinks the "!" on the Details screen only
+// ("API changed: no impact"), is named on Help 2/2 ("New key: ...") and in /claude's
+// "newKey", so the firmware can be updated to use it. A reply the firmware can't read blinks
+// the "!" on the main screens too. Unknown null keys are ignored: the response carries
 // many code-named features that are null unless your account has them.
 #define CLAUDE_KNOWN_KEYS                                                           \
   "five_hour", "seven_day", "seven_day_opus", "seven_day_sonnet",                   \
