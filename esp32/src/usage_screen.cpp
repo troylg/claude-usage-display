@@ -538,6 +538,8 @@ namespace {
   }
 
   // Details: paid extra usage, model-specific weekly limits, the server's last reply, WiFi.
+  void drawApiChangedMark(Canvas* c);
+
   void drawExtra(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n) {
     const claude::Extra& e = s.extra;
     char buf[40], a[16], b[16];
@@ -584,8 +586,11 @@ namespace {
     }
 
     // Model-specific weekly limits ("Opus  4%   Fr 7:00"); the main screen has the others.
+    // A new key in the reply that doesn't stop anything working: keep the bottom row for a note.
+    bool newKey = s.newKey[0] && !claude::apiChanged(s);
+    int16_t lastY = newKey ? STATUS_Y - 1 : STATUS_Y;
     bool any = e.known;
-    for (uint8_t i = 0; i < s.limitCount && y <= STATUS_Y; i++) {
+    for (uint8_t i = 0; i < s.limitCount && y <= lastY; i++) {
       const claude::Limit& l = s.limits[i];
       if (strcmp(l.kind, "weekly_scoped") != 0) continue;
       snprintf(buf, sizeof(buf), "%s %d%%", l.name[0] ? l.name : "Model", (int)(l.pct + 0.5f));
@@ -597,6 +602,12 @@ namespace {
       any = true;
     }
     if (!any) c->print("Nothing else to show", 0, 16);
+    if (newKey) {
+      const char* msg = "API changed: no impact";
+      if (c->getStringWidth(msg) > c->width() - 9) msg = "API changed, all OK";
+      c->print(msg, 0, STATUS_Y);
+      drawApiChangedMark(c);
+    }
   }
 
 
