@@ -18,7 +18,6 @@ namespace {
   const uint8_t* FONT_SMALL = Dialog_plain_10;  // Usage rows, status, info screen
   const int16_t  STATUS_Y   = 51;               // Bottom status line
   const int16_t  STATUS_DROP = 2;   // Status text without descenders: down to the bottom row
-  const uint16_t CONNECTED_HOLD_MS = 1500;      // "Connected" screen before Main
   const int16_t  ROW_H      = 12;               // Small-font line spacing (Details screen)
 
   void printRight(Canvas* c, const char* txt, int16_t y) {
@@ -72,7 +71,13 @@ namespace {
   // drawn after the failure icon).
   void statusLine(const claude::Snapshot& s, const char* flashMsg, char* out, size_t len) {
     if (flashMsg) { strlcpy(out, flashMsg, len); return; }
-    if (s.fetching) { strlcpy(out, "Refreshing...", len); return; }
+    if (s.fetching) { strlcpy(out, s.hasData ? "Refreshing..." : "Getting usage...", len); return; }
+    if (!s.hasData) {   // Main screen before the first numbers (spinners in the bands)
+      if (s.status == claude::Status::STARTING || s.status == claude::Status::NO_WIFI || !s.nextPollInS)
+        strlcpy(out, "Getting usage...", len);
+      else snprintf(out, len, "%s, retry %lus", claude::statusText(s.status), (unsigned long)s.nextPollInS);
+      return;
+    }
     char age[12];
     clockFmt(claude::ageSeconds(s), age, sizeof(age));
     if (s.status == claude::Status::API_CHANGED) { strlcpy(out, "API changed", len); return; }
@@ -440,6 +445,10 @@ namespace {
       }
     }
 
+    // No numbers yet (main screen before the first fetch): spinner and an empty bar.
+    int16_t bx = x0, by = top + BAR_TOP, bw = c->width() - bx;
+    if (!w.present) { c->drawRect(bx, by, bw, BAR_H); return; }
+
     // Reset time left, countdown right; small-font digits end on row 9 of the line.
     c->setFont(FONT_SMALL);
     int16_t ty = top + SMALL_Y;
@@ -464,7 +473,6 @@ namespace {
     }
 
     // Bar under the times, right of the percentage.
-    int16_t bx = x0, by = top + BAR_TOP, bw = c->width() - bx;
     c->drawRect(bx, by, bw, BAR_H);
     float dp = claude::displayPct(w);   // 0 after the reset time, until fresh data arrives
     float p = dp < 0 ? 0 : (dp > 100 ? 100 : dp);
@@ -479,16 +487,19 @@ namespace {
   void drawMain(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n) {
     // First two *present* windows from CLAUDE_WINDOW_LIST.
     uint8_t shown = 0;
+    // Before the first data: the first two windows, spinning.
     for (uint8_t i = 0; i < s.winCount && shown < 2; i++) {
-      if (!s.win[i].present) continue;
-      drawBand(c, s.win[i], n, shown == 0 ? 0 : SECOND_Y, s.fetching);
+      if (s.hasData && !s.win[i].present) continue;
+      drawBand(c, s.win[i], n, shown == 0 ? 0 : SECOND_Y, s.fetching || !s.hasData);
       shown++;
     }
     char line[40];
     statusLine(s, flashMsg, line, sizeof(line));
     c->setFont(FONT_SMALL);
     // Last update failed (and not retrying right now): warning icon in front of the status text.
-    bool failed = !s.fetching && (s.status != claude::Status::OK || claude::isStale(s));
+    // Before the first data only a real error counts (not "starting" or waiting for WiFi).
+    bool waiting = !s.hasData && (s.status == claude::Status::STARTING || s.status == claude::Status::NO_WIFI);
+    bool failed = !s.fetching && !waiting && (s.status != claude::Status::OK || claude::isStale(s));
     // Sit on the bottom row (level with the WiFi icon) unless a letter hangs below the line
     // (g, p, y...), which the screen edge would cut off.
     int16_t drop = strpbrk(line, "gjpqy,") ? 0 : STATUS_DROP;
@@ -660,17 +671,14 @@ namespace {
 
 }
 
-// First data after boot: keep the all-ticked Connecting screen up briefly before Main.
-static bool connectedHold(const claude::Snapshot& s) {
-  static bool     hadData = false;
-  static uint32_t until   = 0;
-  if (s.hasData && !hadData) { hadData = true; until = millis() + CONNECTED_HOLD_MS; }
-  return until && (int32_t)(until - millis()) > 0;
+// Main can show (spinning) before the first data: WiFi up and the login isn't the problem.
+static bool mainReady(const claude::Snapshot& s, const NetInfo& n) {
+  return n.staConnected && s.status != claude::Status::NO_TOKEN && s.status != claude::Status::AUTH_FAILED;
 }
 
 void drawUsageScreen(Canvas* comp, UsageView view, const char* flashMsg, const NetInfo& net) {
   claude::Snapshot s = claude::get();
-  if (s.fetching) stepSpinner();
+  if (s.fetching || !s.hasData) stepSpinner();
   comp->clear();
   // Setup AP up and no router link: setup instructions are the only useful thing to show.
   bool setup = net.apActive && (view == UsageView::SETUP || !net.staConnected);
@@ -683,7 +691,9 @@ void drawUsageScreen(Canvas* comp, UsageView view, const char* flashMsg, const N
   else if (view == UsageView::QR)   drawQr(comp, net);
   else if (view == UsageView::HELP_BUTTONS) drawHelpButtons(comp);
   else if (view == UsageView::HELP_SYMBOLS) drawHelpSymbols(comp, s);
-  else if (!s.hasData || connectedHold(s)) drawConnecting(comp, s, flashMsg, net);
+  // No data yet: Main (spinning) once WiFi is up and signed in, else the Connecting steps.
+  else if (!s.hasData && (view != UsageView::MAIN || !mainReady(s, net)))
+                                    drawConnecting(comp, s, flashMsg, net);
   else if (view == UsageView::APPS)  drawApps(comp, s);
   else if (view == UsageView::EXTRA) drawExtra(comp, s, flashMsg, net);
   else                              drawMain(comp, s, flashMsg, net);

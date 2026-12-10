@@ -246,6 +246,8 @@ Refresh In: 1m45s       WiFi
 | --- | --- |
 | `Refresh In: 1m45s` | All good. Next check in 1 minute 45 seconds. |
 | `Refreshing...` | Checking right now. |
+| `Getting usage...` (numbers spinning) | Just started: WiFi is up and the first numbers are on their way. |
+| ⚠ `Network error, retry 5s` (numbers spinning) | Just started, but Claude can't be reached yet. It keeps trying every few seconds. |
 | `Refresh failed` | That check didn't work. The previous numbers stay up and it tries again. |
 | ⚠ `Network error` | It can't reach Claude right now. It keeps trying by itself. |
 | ⚠ `Rate limited` | Claude asked it to slow down. It waits and tries again by itself. |
