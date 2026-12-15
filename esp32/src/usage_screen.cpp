@@ -527,12 +527,13 @@ namespace {
     else     snprintf(out, len, whole ? "%.0f %s" : "%.2f %s", v, cur);
   }
 
-  // Paid extra usage, laid out like Main:
-  //   $ |12.50 |Extra          25%      <- yellow band: spent this month, big
-  //     |      |[████░░░░░░░░░░░░]
-  //   Monthly cap:            $50       <- blue: cap and what's left (or why it's off)
-  //   Remaining:           $37.50
+  // Paid extra usage:
+  //   $12.50                Extra 25%   <- yellow band: spent this month, big, left-justified
+  //   [████████░░░░░░░░░░░░░░░░░░░░░]   <- full-width bar, just under the yellow band
+  //   Monthly cap:              $50     <- cap and what's left (or why it's off)
+  //   Remaining:             $37.50
   //   Refresh In: 1m45s            wifi
+  const int16_t SPEND_BAR_Y = 18;
   void drawSpend(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n) {
     const claude::Extra& e = s.extra;
     bool spin = s.fetching || !s.hasData;
@@ -544,15 +545,14 @@ namespace {
     const char* cur = usd ? "$" : e.currency;
     int16_t curW = textAt(c, cur, 0, SMALL_Y);
 
-    // Spent, big: "12.50" (cents only under 100, so it always fits in front of the bar).
+    // Spent, big: "12.50" (cents only under 100, so it leaves room for "Extra 100%").
     c->setFont(FONT_PCT);
     int16_t numX = curW + 1;
-    int16_t x0   = numX + c->getStringWidth("0000") + 4 + 5;   // Room for "12.50" / "1234"
     if (spin) {
-      drawSpinner((numX + x0 - 5) / 2, 7);
+      drawSpinner(numX + 8, 7);
     } else if (!e.known || e.used < 0) {
       c->setFont(FONT_SMALL);
-      c->print("--", numX + 4, 1);
+      c->print("--", numX + 2, 1);
     } else {
       float v = e.used;
       int16_t x = numX;
@@ -570,20 +570,20 @@ namespace {
       }
     }
 
-    // Over the bar: "Extra" left, percent of the monthly cap right.
+    // Right of it: "Extra 25%", small, level with the big digits' bottom.
     c->setFont(FONT_SMALL);
     float pct = e.pct >= 0 ? e.pct : (e.used >= 0 && e.limit > 0 ? e.used * 100 / e.limit : -1);
-    textAt(c, "Extra", x0, SMALL_Y);
-    if (!spin && pct >= 0) {
-      snprintf(buf, sizeof(buf), "%d%%", (int)(pct + 0.5f));
-      textAt(c, buf, c->width() - c->getStringWidth(buf), SMALL_Y);
-    }
-    int16_t bw = c->width() - x0;
-    c->drawRect(x0, BAR_TOP, bw, BAR_H);
+    if (!spin && pct >= 0) snprintf(buf, sizeof(buf), "Extra %d%%", (int)(pct + 0.5f));
+    else                   strlcpy(buf, "Extra", sizeof(buf));
+    printRight(c, buf, 15 - DIGIT_BOT);
+
+    // Full-width bar.
+    int16_t bw = c->width();
+    c->drawRect(0, SPEND_BAR_Y, bw, BAR_H);
     if (!spin && pct > 0) {
       float p = pct > 100 ? 100 : pct;
       int16_t fill = (int16_t)((bw - 2) * p / 100.0f + 0.5f);
-      if (fill > 0) c->fillRect(x0 + 1, BAR_TOP + 1, fill, BAR_H - 2);
+      if (fill > 0) c->fillRect(1, SPEND_BAR_Y + 1, fill, BAR_H - 2);
     }
 
     // Blue part: monthly cap and what's left, or why it isn't running.
