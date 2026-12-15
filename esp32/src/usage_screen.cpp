@@ -528,7 +528,7 @@ namespace {
   }
 
   // Paid extra usage, the top band laid out like Main's (times row + bar):
-  //   CAD $12.50             Extra 25%   <- yellow band: spent this month left, % of cap right
+  //   25%                   CAD $12.50   <- yellow band: % of cap left, spent this month right
   //   [████████░░░░░░░░░░░░░░░░░░░░░]    <- full-width bar, bottom of the yellow band
   //   Monthly cap:           CAD $50     <- cap and what's left (or why it's off)
   //   Remaining:          CAD $37.50
@@ -538,19 +538,19 @@ namespace {
     char buf[24], a[16];
     c->setFont(FONT_SMALL);
 
-    // Spent this month: "$12.50" / "CAD $12.50", always with cents. Old numbers stay up while
-    // refreshing (the status line says so); "--" until the first reply.
+    // Percent of the monthly cap on the left ("25%"; "--%" until known).
+    float pct = e.pct >= 0 ? e.pct : (e.used >= 0 && e.limit > 0 ? e.used * 100 / e.limit : -1);
+    bool showPct = s.hasData && e.known && pct >= 0;
+    if (showPct) snprintf(buf, sizeof(buf), "%d%%", (int)(pct + 0.5f));
+    else         strlcpy(buf, "--%", sizeof(buf));
+    textAt(c, buf, 0, SMALL_Y);
+
+    // Spent this month on the right: "$12.50" / "CAD $12.50", always with cents. Old numbers
+    // stay up while refreshing (the status line says so); "$--" until the first reply.
     bool usd = !e.currency[0] || !strcmp(e.currency, "USD");
     if (!s.hasData || !e.known || e.used < 0) strlcpy(buf, "$--", sizeof(buf));
     else if (usd) snprintf(buf, sizeof(buf), "$%.2f", e.used);
     else          snprintf(buf, sizeof(buf), "%s $%.2f", e.currency, e.used);
-    textAt(c, buf, 0, SMALL_Y);
-
-    // "Extra 25%", right-justified on the same row.
-    float pct = e.pct >= 0 ? e.pct : (e.used >= 0 && e.limit > 0 ? e.used * 100 / e.limit : -1);
-    bool showPct = s.hasData && e.known && pct >= 0;
-    if (showPct) snprintf(buf, sizeof(buf), "Extra %d%%", (int)(pct + 0.5f));
-    else         strlcpy(buf, "Extra", sizeof(buf));
     textAt(c, buf, c->width() - c->getStringWidth(buf), SMALL_Y);
 
     // Full-width bar in the yellow band, where Main's bars sit.
