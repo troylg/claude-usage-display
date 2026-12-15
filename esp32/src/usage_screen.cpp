@@ -519,71 +519,47 @@ namespace {
   }
 
 
-  // "$12.34", "$100" (no cents when whole); other currencies as "12.34 EUR".
+  // "$12.34", "$100" (no cents when whole); other currencies as "CAD 12.34".
   void fmtMoney(float v, const char* cur, char* out, size_t len) {
     bool usd   = !cur[0] || !strcmp(cur, "USD");
     bool whole = v == (float)(long)v;
     if (usd) snprintf(out, len, whole ? "$%.0f" : "$%.2f", v);
-    else     snprintf(out, len, whole ? "%.0f %s" : "%.2f %s", v, cur);
+    else     snprintf(out, len, whole ? "%s %.0f" : "%s %.2f", cur, v);
   }
 
-  // Paid extra usage:
-  //   $12.50                Extra 25%   <- yellow band: spent this month, big, left-justified
-  //   [████████░░░░░░░░░░░░░░░░░░░░░]   <- full-width bar, just under the yellow band
-  //   Monthly cap:              $50     <- cap and what's left (or why it's off)
-  //   Remaining:             $37.50
+  // Paid extra usage, the top band laid out like Main's (times row + bar):
+  //   CAD 12.50              Extra 25%   <- yellow band: spent this month left, % of cap right
+  //   [████████░░░░░░░░░░░░░░░░░░░░░]    <- full-width bar, bottom of the yellow band
+  //   Monthly cap:            CAD 50     <- cap and what's left (or why it's off)
+  //   Remaining:           CAD 37.50
   //   Refresh In: 1m45s            wifi
-  const int16_t SPEND_BAR_Y = 18;
   void drawSpend(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n) {
     const claude::Extra& e = s.extra;
-    bool spin = s.fetching || !s.hasData;
     char buf[24], a[16];
+    c->setFont(FONT_SMALL);
 
-    // Currency on the left, small and top-aligned like the "%" on Main ("$", or e.g. "EUR").
+    // Spent this month: "$12.50" / "CAD 12.50", always with cents. Old numbers stay up while
+    // refreshing (the status line says so); "--" until the first reply.
     bool usd = !e.currency[0] || !strcmp(e.currency, "USD");
-    c->setFont(FONT_SMALL);
-    const char* cur = usd ? "$" : e.currency;
-    int16_t curW = textAt(c, cur, 0, SMALL_Y);
+    if (!s.hasData || !e.known || e.used < 0) strlcpy(buf, usd ? "$--" : "--", sizeof(buf));
+    else if (usd) snprintf(buf, sizeof(buf), "$%.2f", e.used);
+    else          snprintf(buf, sizeof(buf), "%s %.2f", e.currency, e.used);
+    textAt(c, buf, 0, SMALL_Y);
 
-    // Spent, big: "12.50" (cents only under 100, so it leaves room for "Extra 100%").
-    c->setFont(FONT_PCT);
-    int16_t numX = curW + 1;
-    if (spin) {
-      drawSpinner(numX + 8, 7);
-    } else if (!e.known || e.used < 0) {
-      c->setFont(FONT_SMALL);
-      c->print("--", numX + 2, 1);
-    } else {
-      float v = e.used;
-      int16_t x = numX;
-      if (v < 100) {
-        long cents = (long)(v * 100 + 0.5f);
-        snprintf(buf, sizeof(buf), "%ld", cents / 100);
-        x += c->print(buf, x, 0);
-        c->fillRect(x, 14, 2, 2);   // Decimal point on the digits' bottom rows
-        x += 4;
-        snprintf(buf, sizeof(buf), "%02ld", cents % 100);
-        c->print(buf, x, 0);
-      } else {
-        snprintf(buf, sizeof(buf), "%ld", (long)(v + 0.5f) > 99999 ? 99999L : (long)(v + 0.5f));
-        c->print(buf, x, 0);
-      }
-    }
-
-    // Right of it: "Extra 25%", small, level with the big digits' bottom.
-    c->setFont(FONT_SMALL);
+    // "Extra 25%", right-justified on the same row.
     float pct = e.pct >= 0 ? e.pct : (e.used >= 0 && e.limit > 0 ? e.used * 100 / e.limit : -1);
-    if (!spin && pct >= 0) snprintf(buf, sizeof(buf), "Extra %d%%", (int)(pct + 0.5f));
-    else                   strlcpy(buf, "Extra", sizeof(buf));
-    printRight(c, buf, 15 - DIGIT_BOT);
+    bool showPct = s.hasData && e.known && pct >= 0;
+    if (showPct) snprintf(buf, sizeof(buf), "Extra %d%%", (int)(pct + 0.5f));
+    else         strlcpy(buf, "Extra", sizeof(buf));
+    textAt(c, buf, c->width() - c->getStringWidth(buf), SMALL_Y);
 
-    // Full-width bar.
+    // Full-width bar in the yellow band, where Main's bars sit.
     int16_t bw = c->width();
-    c->drawRect(0, SPEND_BAR_Y, bw, BAR_H);
-    if (!spin && pct > 0) {
+    c->drawRect(0, BAR_TOP, bw, BAR_H);
+    if (showPct && pct > 0) {
       float p = pct > 100 ? 100 : pct;
       int16_t fill = (int16_t)((bw - 2) * p / 100.0f + 0.5f);
-      if (fill > 0) c->fillRect(1, SPEND_BAR_Y + 1, fill, BAR_H - 2);
+      if (fill > 0) c->fillRect(1, BAR_TOP + 1, fill, BAR_H - 2);
     }
 
     // Blue part: monthly cap and what's left, or why it isn't running.
