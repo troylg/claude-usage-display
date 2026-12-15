@@ -540,9 +540,9 @@ namespace {
     else     snprintf(out, len, whole ? "%s $%.0f" : "%s $%.2f", cur, v);
   }
 
-  // Paid extra usage, the top band drawn like a Main band ("Ex" where Main has "5h" / "Wk"):
-  //   E |    |  CAD $12.50   <- yellow band: % of the cap used (big, as on Main), spent this month
-  //   x | 25%|[██████░░░░]   <- bar right of the percentage, as on Main
+  // Paid extra usage, the top band drawn like a Main band, without the label:
+  //           CAD $12.50   <- yellow band: % of the cap used (big, as on Main), spent this month
+  //   25%  [██████░░░░]    <- bar right of the percentage, as on Main
   //   Monthly cap:           CAD $50     <- cap and what's left (or why it's off)
   //   Remaining:          CAD $37.50     (or "Status:  Out of credits" / "Cap reached")
   //   Refresh In: 1m45s            wifi
@@ -550,10 +550,10 @@ namespace {
     const claude::Extra& e = s.extra;
     char buf[24], a[16];
 
-    // Same as Main's bands: "Ex" label, big percent of the monthly cap, then the amount over the bar.
+    // Same as Main's bands (no label): big percent of the monthly cap, then the amount over the bar.
     float pct = e.pct >= 0 ? e.pct : (e.used >= 0 && e.limit > 0 ? e.used * 100 / e.limit : -1);
     bool showPct = s.hasData && e.known && pct >= 0;
-    int16_t x0 = drawBandPct(c, "Ex", showPct ? pct : -1, 0, s.fetching || !s.hasData);
+    int16_t x0 = drawBandPct(c, "", showPct ? pct : -1, 0, s.fetching || !s.hasData);
 
     // Spent this month, right-justified over the bar: "$12.50" / "CAD $12.50", always with cents.
     c->setFont(FONT_SMALL);
