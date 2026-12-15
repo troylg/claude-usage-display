@@ -4,6 +4,7 @@
 
 enum class UsageView : uint8_t {
   MAIN,   // First two windows as big bars
+  SPEND,  // Paid extra usage: spent this month, cap, remaining (same status row as MAIN)
   APPS,   // Week by app: this week's usage by app
   EXTRA,  // Details: paid extra usage, model-specific limits, server reply, WiFi
   CONNECTIONS,  // WiFi / IP / Claude, each with its state (like the startup screen)

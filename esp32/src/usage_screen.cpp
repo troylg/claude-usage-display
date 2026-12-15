@@ -484,6 +484,8 @@ namespace {
 
 
 
+  void drawStatusRow(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n);
+
   void drawMain(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n) {
     // First two *present* windows from CLAUDE_WINDOW_LIST.
     uint8_t shown = 0;
@@ -493,6 +495,11 @@ namespace {
       drawBand(c, s.win[i], n, shown == 0 ? 0 : SECOND_Y, s.fetching || !s.hasData);
       shown++;
     }
+    drawStatusRow(c, s, flashMsg, n);
+  }
+
+  // Bottom row shared by the usage screens: status text (with the failure icon) and WiFi icon.
+  void drawStatusRow(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n) {
     char line[40];
     statusLine(s, flashMsg, line, sizeof(line));
     c->setFont(FONT_SMALL);
@@ -518,6 +525,100 @@ namespace {
     bool whole = v == (float)(long)v;
     if (usd) snprintf(out, len, whole ? "$%.0f" : "$%.2f", v);
     else     snprintf(out, len, whole ? "%.0f %s" : "%.2f %s", v, cur);
+  }
+
+  // Paid extra usage, laid out like Main:
+  //   $ |12.50 |Extra          25%      <- yellow band: spent this month, big
+  //     |      |[████░░░░░░░░░░░░]
+  //   Monthly cap:            $50       <- blue: cap and what's left (or why it's off)
+  //   Remaining:           $37.50
+  //   Refresh In: 1m45s            wifi
+  void drawSpend(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n) {
+    const claude::Extra& e = s.extra;
+    bool spin = s.fetching || !s.hasData;
+    char buf[24], a[16];
+
+    // Currency on the left, small and top-aligned like the "%" on Main ("$", or e.g. "EUR").
+    bool usd = !e.currency[0] || !strcmp(e.currency, "USD");
+    c->setFont(FONT_SMALL);
+    const char* cur = usd ? "$" : e.currency;
+    int16_t curW = textAt(c, cur, 0, SMALL_Y);
+
+    // Spent, big: "12.50" (cents only under 100, so it always fits in front of the bar).
+    c->setFont(FONT_PCT);
+    int16_t numX = curW + 1;
+    int16_t x0   = numX + c->getStringWidth("0000") + 4 + 5;   // Room for "12.50" / "1234"
+    if (spin) {
+      drawSpinner((numX + x0 - 5) / 2, 7);
+    } else if (!e.known || e.used < 0) {
+      c->setFont(FONT_SMALL);
+      c->print("--", numX + 4, 1);
+    } else {
+      float v = e.used;
+      int16_t x = numX;
+      if (v < 100) {
+        long cents = (long)(v * 100 + 0.5f);
+        snprintf(buf, sizeof(buf), "%ld", cents / 100);
+        x += c->print(buf, x, 0);
+        c->fillRect(x, 14, 2, 2);   // Decimal point on the digits' bottom rows
+        x += 4;
+        snprintf(buf, sizeof(buf), "%02ld", cents % 100);
+        c->print(buf, x, 0);
+      } else {
+        snprintf(buf, sizeof(buf), "%ld", (long)(v + 0.5f) > 99999 ? 99999L : (long)(v + 0.5f));
+        c->print(buf, x, 0);
+      }
+    }
+
+    // Over the bar: "Extra" left, percent of the monthly cap right.
+    c->setFont(FONT_SMALL);
+    float pct = e.pct >= 0 ? e.pct : (e.used >= 0 && e.limit > 0 ? e.used * 100 / e.limit : -1);
+    textAt(c, "Extra", x0, SMALL_Y);
+    if (!spin && pct >= 0) {
+      snprintf(buf, sizeof(buf), "%d%%", (int)(pct + 0.5f));
+      textAt(c, buf, c->width() - c->getStringWidth(buf), SMALL_Y);
+    }
+    int16_t bw = c->width() - x0;
+    c->drawRect(x0, BAR_TOP, bw, BAR_H);
+    if (!spin && pct > 0) {
+      float p = pct > 100 ? 100 : pct;
+      int16_t fill = (int16_t)((bw - 2) * p / 100.0f + 0.5f);
+      if (fill > 0) c->fillRect(x0 + 1, BAR_TOP + 1, fill, BAR_H - 2);
+    }
+
+    // Blue part: monthly cap and what's left, or why it isn't running.
+    int16_t y1 = SECOND_Y - 2, y2 = y1 + ROW_H;
+    if (!s.hasData) {
+      // Nothing yet: spinner above says it's coming.
+    } else if (!e.known) {
+      c->print("Not in the reply", 0, y1);
+    } else {
+      if (e.limit >= 0) {
+        c->print("Monthly cap:", 0, y1);
+        fmtMoney(e.limit, e.currency, a, sizeof(a));
+        printRight(c, a, y1);
+      } else {
+        c->print("No monthly cap", 0, y1);
+      }
+      if (!e.enabled) {
+        // "Off (out of credits)" - reason from the API, underscores as spaces.
+        char why[24];
+        strlcpy(why, e.offReason, sizeof(why));
+        for (char* p = why; *p; p++) if (*p == '_') *p = ' ';
+        if (why[0]) snprintf(buf, sizeof(buf), "Off (%s)", why); else strlcpy(buf, "Off", sizeof(buf));
+        if (c->getStringWidth(buf) > c->width()) strlcpy(buf, "Off", sizeof(buf));
+        c->print(buf, 0, y2);
+      } else if (e.limitReached) {
+        c->print("Monthly cap reached", 0, y2);
+      } else if (e.limit >= 0 && e.used >= 0) {
+        float left = e.limit - e.used;
+        c->print("Remaining:", 0, y2);
+        fmtMoney(left < 0 ? 0 : left, e.currency, a, sizeof(a));
+        printRight(c, a, y2);
+      }
+    }
+
+    drawStatusRow(c, s, flashMsg, n);
   }
 
   // Week by app: this week's usage by app, each as a share of the weekly limit. All apps,
@@ -692,12 +793,13 @@ void drawUsageScreen(Canvas* comp, UsageView view, const char* flashMsg, const N
   else if (view == UsageView::HELP_BUTTONS) drawHelpButtons(comp);
   else if (view == UsageView::HELP_SYMBOLS) drawHelpSymbols(comp, s);
   // No data yet: Main (spinning) once WiFi is up and signed in, else the Connecting steps.
-  else if (!s.hasData && (view != UsageView::MAIN || !mainReady(s, net)))
+  else if (!s.hasData && ((view != UsageView::MAIN && view != UsageView::SPEND) || !mainReady(s, net)))
                                     drawConnecting(comp, s, flashMsg, net);
+  else if (view == UsageView::SPEND) drawSpend(comp, s, flashMsg, net);
   else if (view == UsageView::APPS)  drawApps(comp, s);
   else if (view == UsageView::EXTRA) drawExtra(comp, s, flashMsg, net);
   else                              drawMain(comp, s, flashMsg, net);
-  bool usageView = view == UsageView::MAIN || view == UsageView::APPS || view == UsageView::EXTRA;
+  bool usageView = view == UsageView::MAIN || view == UsageView::SPEND || view == UsageView::APPS || view == UsageView::EXTRA;
   if (!net.pairActive && !setup && usageView && s.hasData && claude::apiChanged(s)) drawApiChangedMark(comp);
   comp->display();
 }

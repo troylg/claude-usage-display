@@ -3,8 +3,8 @@
 /**
  *  Claude Usage Display
  *  BOOT button (see lib/Tasks/task_button.h):
- *  - Click: next screen (main / details x2 / QR / help x2)
- *  - Double-click: refresh now on the main screen; elsewhere it counts as two clicks
+ *  - Click: next screen (main / extra spend / details x2 / QR / help x2)
+ *  - Double-click: refresh now on the main and extra-spend screens; elsewhere it counts as two clicks
  *  - Hold 1 s: back to the main screen; on the main screen, setup WiFi on for 10 min and shown
  *  - Web sign-in request on screen: click = allow, double-click = deny
  *  Settings: web app (stored in NVS)   Tunables: include/claude_config.h   Layout: src/usage_screen.cpp
@@ -207,8 +207,9 @@ void onBtnAction(uint8_t btnId, BTN_EVENT action) {
   }
 
   if (btnId == 2 && action == BTN_EVENT::PRESS) {            // Click: next screen
-    // Cycle: main -> details 1/2 (by app) -> details 2/2 -> connections -> QR code -> help (button) -> help (symbols) -> main
-    _view = _view == UsageView::MAIN         ? UsageView::APPS
+    // Cycle: main -> extra spend -> details 1/2 (by app) -> details 2/2 -> connections -> QR code -> help (button) -> help (symbols) -> main
+    _view = _view == UsageView::MAIN         ? UsageView::SPEND
+          : _view == UsageView::SPEND        ? UsageView::APPS
           : _view == UsageView::APPS         ? UsageView::EXTRA
           : _view == UsageView::EXTRA        ? UsageView::CONNECTIONS
           : _view == UsageView::CONNECTIONS  ? UsageView::QR
@@ -227,13 +228,14 @@ void onBtnAction(uint8_t btnId, BTN_EVENT action) {
     _view = UsageView::SETUP;
     tUiRefreshCb();
 
-  } else if (btnId == 1 && action == BTN_EVENT::RELEASE && _view != UsageView::MAIN && claude::get().hasData) {
+  } else if (btnId == 1 && action == BTN_EVENT::RELEASE && _view != UsageView::MAIN && _view != UsageView::SPEND
+             && claude::get().hasData) {
     // Off the main screen a double-click is just two clicks: move on two screens. (With no data
     // yet, every view shows the status screen, so a double-click refreshes there too.)
     onBtnAction(2, BTN_EVENT::PRESS);
     onBtnAction(2, BTN_EVENT::PRESS);
 
-  } else if (btnId == 1 && action == BTN_EVENT::RELEASE) {   // Double-click (main screen): refresh now
+  } else if (btnId == 1 && action == BTN_EVENT::RELEASE) {   // Double-click (main / spend): refresh now
     lg.notice(F("[btn] refresh pressed\n"));
     char msg[32];
     uint32_t waitS = claude::requestRefresh();
