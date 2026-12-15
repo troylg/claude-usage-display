@@ -519,31 +519,31 @@ namespace {
   }
 
 
-  // "$12.34", "$100" (no cents when whole); other currencies as "CAD 12.34".
+  // "$12.34", "$100" (no cents when whole); other currencies as "CAD $12.34".
   void fmtMoney(float v, const char* cur, char* out, size_t len) {
     bool usd   = !cur[0] || !strcmp(cur, "USD");
     bool whole = v == (float)(long)v;
     if (usd) snprintf(out, len, whole ? "$%.0f" : "$%.2f", v);
-    else     snprintf(out, len, whole ? "%s %.0f" : "%s %.2f", cur, v);
+    else     snprintf(out, len, whole ? "%s $%.0f" : "%s $%.2f", cur, v);
   }
 
   // Paid extra usage, the top band laid out like Main's (times row + bar):
-  //   CAD 12.50              Extra 25%   <- yellow band: spent this month left, % of cap right
+  //   CAD $12.50             Extra 25%   <- yellow band: spent this month left, % of cap right
   //   [████████░░░░░░░░░░░░░░░░░░░░░]    <- full-width bar, bottom of the yellow band
-  //   Monthly cap:            CAD 50     <- cap and what's left (or why it's off)
-  //   Remaining:           CAD 37.50
+  //   Monthly cap:           CAD $50     <- cap and what's left (or why it's off)
+  //   Remaining:          CAD $37.50
   //   Refresh In: 1m45s            wifi
   void drawSpend(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n) {
     const claude::Extra& e = s.extra;
     char buf[24], a[16];
     c->setFont(FONT_SMALL);
 
-    // Spent this month: "$12.50" / "CAD 12.50", always with cents. Old numbers stay up while
+    // Spent this month: "$12.50" / "CAD $12.50", always with cents. Old numbers stay up while
     // refreshing (the status line says so); "--" until the first reply.
     bool usd = !e.currency[0] || !strcmp(e.currency, "USD");
-    if (!s.hasData || !e.known || e.used < 0) strlcpy(buf, usd ? "$--" : "--", sizeof(buf));
+    if (!s.hasData || !e.known || e.used < 0) strlcpy(buf, "$--", sizeof(buf));
     else if (usd) snprintf(buf, sizeof(buf), "$%.2f", e.used);
-    else          snprintf(buf, sizeof(buf), "%s %.2f", e.currency, e.used);
+    else          snprintf(buf, sizeof(buf), "%s $%.2f", e.currency, e.used);
     textAt(c, buf, 0, SMALL_Y);
 
     // "Extra 25%", right-justified on the same row.
