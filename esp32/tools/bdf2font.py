@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bdf2font.py - converts a BDF bitmap font into a ThingPulse (squix) font header for the OLED.
+bdf2font.py - converts a BDF bitmap font (or hand-drawn .txt glyphs) into a ThingPulse (squix) font header for the OLED.
 
 Bitmap fonts drawn for low-resolution screens (e.g. the X11 Helvetica set in tools/fonts/)
 have clean edges; fonts converted from TrueType leave stray pixels on curves.
@@ -51,6 +51,25 @@ def load_bdf(path):
                 glyphs[enc] = (w, h, xo, yo, adv, bits)
         i += 1
     return glyphs, comments
+
+
+def load_txt(path):
+    """Hand-drawn glyphs: "char X" then one line per row, '#' = lit. Lines starting with # are notes."""
+    glyphs, comments, cur = {}, [], None
+    for l in open(path).read().splitlines():
+        if l.startswith('# ') or l == '#':
+            comments.append(l[2:])
+        elif l.startswith('char '):
+            cur = []
+            glyphs[ord(l[5])] = cur
+        elif l.strip() and cur is not None:
+            cur.append(l.strip())
+    out = {}
+    for code, rows in glyphs.items():
+        w = len(rows[0])
+        bits = [int(r.replace('#', '1').replace('.', '0'), 2) for r in rows]
+        out[code] = (w, len(rows), 0, 0, w, bits)   # Bottom row sits on the baseline
+    return out, comments
 
 
 def convert(glyphs, codes, height, baseline):
@@ -119,7 +138,7 @@ if __name__ == '__main__':
     a = ap.parse_args()
     m = re.fullmatch(r'(.)-(.)', a.chars)
     codes = list(range(ord(m.group(1)), ord(m.group(2)) + 1)) if m else sorted(set(map(ord, a.chars)))
-    g, comments = load_bdf(a.bdf)
+    g, comments = load_txt(a.bdf) if a.bdf.endswith('.txt') else load_bdf(a.bdf)
     maxw, out = convert(g, codes, a.height, a.baseline)
     # Keep only the licence block (skip blank/extension lines)
     comments = [c for c in comments if c and not c.startswith('ISO10646') and c != '+']
