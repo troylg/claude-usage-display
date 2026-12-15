@@ -409,18 +409,18 @@ namespace {
     __tft.setColor(OLEDDISPLAY_COLOR::WHITE);
   }
 
-  // top = first pixel row of the section (0 = yellow band). spin = show the busy spinner
-  // instead of the percentage (a fetch is running).
-  void drawBand(Canvas* c, const claude::Window& w, const NetInfo& n, int16_t top, bool spin) {
-    char pct[8], when[16], dur[12], ch[2] = { 0, 0 };
-    int8_t pm = -1;
+  // Left part of a band: vertical 2-letter label, then the big percentage (or the spinner).
+  // Shared by Main and Extra. pct < 0 = not known yet ("--%"). Returns x where the times/text
+  // and bar start.
+  int16_t drawBandPct(Canvas* c, const char* label, float pct, int16_t top, bool spin) {
+    char buf[8], ch[2] = { 0, 0 };
 
     // Vertical label over the full 16 rows: first char rows 0-6, second rows 8-15.
     c->setFont(FONT_SMALL);
     int16_t labelW = c->getStringWidth("W") + 2;
-    ch[0] = w.label[0];
+    ch[0] = label[0];
     if (ch[0]) textAt(c, ch, (labelW - c->getStringWidth(ch)) / 2, top - 2);
-    ch[0] = w.label[0] ? w.label[1] : 0;
+    ch[0] = label[0] ? label[1] : 0;
     if (ch[0]) textAt(c, ch, (labelW - c->getStringWidth(ch)) / 2, top + 6);
 
     // Percentage over all 16 rows, left-aligned, "%" right after it. Room for two digits only:
@@ -430,20 +430,33 @@ namespace {
     int16_t x0   = pctX + c->getStringWidth("00") + PCT_SIGN_W + 5;   // Times and bar start here
     if (spin) {
       drawSpinner((pctX + x0 - 5) / 2, top + 7);
+    } else if (pct < 0) {
+      c->setFont(FONT_SMALL);   // Not known yet: small "--%", centred in the percent space
+      c->print("--%", pctX + (x0 - 5 - pctX - c->getStringWidth("--%")) / 2, top + 1);
     } else {
-      int p = (int)(claude::displayPct(w) + 0.5f);
-      if (p < 0) p = 0; if (p > 999) p = 999;
+      int p = (int)(pct + 0.5f);
+      if (p > 999) p = 999;
       if (p < 100) {
-        snprintf(pct, sizeof(pct), "%d", p);
-        int16_t pw = c->print(pct, pctX, top);   // Each digit's last column is blank: 1 px gap
+        snprintf(buf, sizeof(buf), "%d", p);
+        int16_t pw = c->print(buf, pctX, top);   // Each digit's last column is blank: 1 px gap
         drawPctSign(pctX + pw, top);
       } else {
         // Used up: "100%" in the small font, centred in the percent space (digits rows 4-10).
         c->setFont(FONT_SMALL);
-        snprintf(pct, sizeof(pct), "%d%%", p);
-        c->print(pct, pctX + (x0 - 5 - pctX - c->getStringWidth(pct)) / 2, top + 1);
+        snprintf(buf, sizeof(buf), "%d%%", p);
+        c->print(buf, pctX + (x0 - 5 - pctX - c->getStringWidth(buf)) / 2, top + 1);
       }
     }
+    return x0;
+  }
+
+  // top = first pixel row of the section (0 = yellow band). spin = show the busy spinner
+  // instead of the percentage (a fetch is running).
+  void drawBand(Canvas* c, const claude::Window& w, const NetInfo& n, int16_t top, bool spin) {
+    char when[16], dur[12];
+    int8_t pm = -1;
+    float dpct = claude::displayPct(w);
+    int16_t x0 = drawBandPct(c, w.label, dpct < 0 ? 0 : dpct, top, spin);
 
     // No numbers yet (main screen before the first fetch): spinner and an empty bar.
     int16_t bx = x0, by = top + BAR_TOP, bw = c->width() - bx;
@@ -527,39 +540,35 @@ namespace {
     else     snprintf(out, len, whole ? "%s $%.0f" : "%s $%.2f", cur, v);
   }
 
-  // Paid extra usage, the top band laid out like Main's (times row + bar):
-  //   25%                   CAD $12.50   <- yellow band: % of cap left, spent this month right
-  //   [████████░░░░░░░░░░░░░░░░░░░░░]    <- full-width bar, bottom of the yellow band
+  // Paid extra usage, the top band drawn like a Main band ("Ex" where Main has "5h" / "Wk"):
+  //   E |    |  CAD $12.50   <- yellow band: % of the cap used (big, as on Main), spent this month
+  //   x | 25%|[██████░░░░]   <- bar right of the percentage, as on Main
   //   Monthly cap:           CAD $50     <- cap and what's left (or why it's off)
-  //   Remaining:          CAD $37.50
+  //   Remaining:          CAD $37.50     (or "Status:  Out of credits" / "Cap reached")
   //   Refresh In: 1m45s            wifi
   void drawSpend(Canvas* c, const claude::Snapshot& s, const char* flashMsg, const NetInfo& n) {
     const claude::Extra& e = s.extra;
     char buf[24], a[16];
-    c->setFont(FONT_SMALL);
 
-    // Percent of the monthly cap on the left ("25%"; "--%" until known).
+    // Same as Main's bands: "Ex" label, big percent of the monthly cap, then the amount over the bar.
     float pct = e.pct >= 0 ? e.pct : (e.used >= 0 && e.limit > 0 ? e.used * 100 / e.limit : -1);
     bool showPct = s.hasData && e.known && pct >= 0;
-    if (showPct) snprintf(buf, sizeof(buf), "%d%%", (int)(pct + 0.5f));
-    else         strlcpy(buf, "--%", sizeof(buf));
-    textAt(c, buf, 0, SMALL_Y);
+    int16_t x0 = drawBandPct(c, "Ex", showPct ? pct : -1, 0, s.fetching || !s.hasData);
 
-    // Spent this month on the right: "$12.50" / "CAD $12.50", always with cents. Old numbers
-    // stay up while refreshing (the status line says so); "$--" until the first reply.
+    // Spent this month, right-justified over the bar: "$12.50" / "CAD $12.50", always with cents.
+    c->setFont(FONT_SMALL);
     bool usd = !e.currency[0] || !strcmp(e.currency, "USD");
     if (!s.hasData || !e.known || e.used < 0) strlcpy(buf, "$--", sizeof(buf));
     else if (usd) snprintf(buf, sizeof(buf), "$%.2f", e.used);
     else          snprintf(buf, sizeof(buf), "%s $%.2f", e.currency, e.used);
     textAt(c, buf, c->width() - c->getStringWidth(buf), SMALL_Y);
 
-    // Full-width bar in the yellow band, where Main's bars sit.
-    int16_t bw = c->width();
-    c->drawRect(0, BAR_TOP, bw, BAR_H);
+    int16_t bw = c->width() - x0;
+    c->drawRect(x0, BAR_TOP, bw, BAR_H);
     if (showPct && pct > 0) {
       float p = pct > 100 ? 100 : pct;
       int16_t fill = (int16_t)((bw - 2) * p / 100.0f + 0.5f);
-      if (fill > 0) c->fillRect(1, BAR_TOP + 1, fill, BAR_H - 2);
+      if (fill > 0) c->fillRect(x0 + 1, BAR_TOP + 1, fill, BAR_H - 2);
     }
 
     // Blue part: monthly cap and what's left, or why it isn't running.
@@ -577,15 +586,17 @@ namespace {
         c->print("No monthly cap", 0, y1);
       }
       if (!e.enabled) {
-        // "Off (out of credits)" - reason from the API, underscores as spaces.
+        // "Status:  Out of credits" - reason from the API, underscores as spaces, capitalised.
         char why[24];
-        strlcpy(why, e.offReason, sizeof(why));
+        strlcpy(why, e.offReason[0] ? e.offReason : "off", sizeof(why));
         for (char* p = why; *p; p++) if (*p == '_') *p = ' ';
-        if (why[0]) snprintf(buf, sizeof(buf), "Off (%s)", why); else strlcpy(buf, "Off", sizeof(buf));
-        if (c->getStringWidth(buf) > c->width()) strlcpy(buf, "Off", sizeof(buf));
-        c->print(buf, 0, y2);
+        why[0] = toupper(why[0]);
+        c->print("Status:", 0, y2);
+        if (c->getStringWidth("Status:") + 6 + c->getStringWidth(why) > c->width()) strlcpy(why, "Off", sizeof(why));
+        printRight(c, why, y2);
       } else if (e.limitReached) {
-        c->print("Monthly cap reached", 0, y2);
+        c->print("Status:", 0, y2);
+        printRight(c, "Cap reached", y2);
       } else if (e.limit >= 0 && e.used >= 0) {
         float left = e.limit - e.used;
         c->print("Remaining:", 0, y2);
