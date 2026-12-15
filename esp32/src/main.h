@@ -17,8 +17,6 @@
 #include "task_prefs.h"
 #include <task_network.h>
 #include <TaskSchedulerHelper.h>
-#include <dialog_13.h>
-#include <dialog_10.h>
 #include <claude_config.h>
 #include <claude_usage.h>
 #include "usage_screen.h"

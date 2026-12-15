@@ -5,17 +5,19 @@
 #include "usage_screen.h"
 #include <claude_usage.h>
 #include <task_network.h>
-#include <dialog_10.h>
-#include <dialog_13.h>
-#include <digits_16.h>
+#include <helv_8.h>
+#include <helv_b10.h>
+#include <helv_digits_13.h>
 #include <time.h>
 #include <qrcode.h>
 
 namespace {
 
   /* ---- Layout (pixels) ------------------------------------------------ */
-  const uint8_t* FONT_BIG   = Dialog_plain_13;  // Screen titles
-  const uint8_t* FONT_SMALL = Dialog_plain_10;  // Usage rows, status, info screen
+  // Bitmap fonts drawn for small screens (X11 Helvetica; tools/bdf2font.py), lined up on the
+  // rows the earlier Dialog fonts used so the layout below stays the same.
+  const uint8_t* FONT_BIG   = HelvB_10;  // Screen titles
+  const uint8_t* FONT_SMALL = Helv_8;    // Usage rows, status, info screen
   const int16_t  STATUS_Y   = 51;               // Bottom status line
   const int16_t  STATUS_DROP = 2;   // Status text without descenders: down to the bottom row
   const int16_t  ROW_H      = 12;               // Small-font line spacing (Details screen)
@@ -314,7 +316,8 @@ namespace {
   //   5 |    |3:00•           4h25m     <- times: rows 0-9, right of the percent
   //   h | 82%|[██████░░░░░░░░░░░░]      <- bar: rows 11-15
   // Vertical label, then the percent using all 16 rows ("%" level with its top), then times over the bar.
-  const uint8_t* FONT_PCT = Digits_16;   // Digits only, rows 0-15 of the line
+  const uint8_t* FONT_PCT = HelvB_Digits_13;   // Digits only, rows 3-15 of the line (bottom of the band)
+  const int16_t  PCT_TOP  = 3;                 // First row of the big digits: the "%" sits level with it
   // Measured on the real panel: small-font digits 8 rows tall.
   const int16_t  SMALL_Y = -1;   // Line-box offset that puts the small-font times' bottom on row 9
   const int16_t  DIGIT_TOP = 3;  // Small-font digits fill rows 3-9 of their line box
@@ -439,7 +442,7 @@ namespace {
       if (p < 100) {
         snprintf(buf, sizeof(buf), "%d", p);
         int16_t pw = c->print(buf, pctX, top);   // Each digit's last column is blank: 1 px gap
-        drawPctSign(pctX + pw, top);
+        drawPctSign(pctX + pw, top + PCT_TOP);
       } else {
         // Used up: "100%" in the small font, centred in the percent space (digits rows 4-10).
         c->setFont(FONT_SMALL);
